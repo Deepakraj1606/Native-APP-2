@@ -1,20 +1,43 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# AI Studio to GitHub and Cloudflare Deployment Instructions
 
-# Run and deploy your AI Studio app
+## Step 1: Create the App in Google AI Studio
+1. Open Google AI Studio App Build.
+2. Create the Weather Intelligence App.
+3. Test city search, forecast, charts, recommendations, and error handling.
 
-This contains everything you need to run your app locally.
+## Step 2: Connect to GitHub
+1. Select Connect to GitHub in Google AI Studio.
+2. Create or select a GitHub repository.
+3. Push the generated source code to GitHub.
+4. Verify that package.json, src folder, README.md, and vite.config.ts are present.
 
-View your app in AI Studio: https://ai.studio/apps/9675b4f4-db61-41ee-b4de-d435dfef47f5
+## Step 3: Connect GitHub to Cloudflare
+1. Open Cloudflare Workers & Pages.
+2. Create an application.
+3. Connect the GitHub repository.
+4. Select the production branch.
 
-## Run Locally
+## Step 4: Configure Build Settings
+Build Command:
+npm run build
 
-**Prerequisites:**  Node.js
+Build Output Directory:
+dist
 
+## Step 5: Deploy
+1. Start the deployment.
+2. Verify the build completes successfully.
+3. Open the generated pages.dev URL.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Step 6: Validate the Application
+1. Search Chennai and verify weather details.
+2. Search London and verify weather details.
+3. Search an invalid city and verify error handling.
+4. Confirm the application loads after a browser refresh.
+
+## Deployment Flow
+
+Google AI Studio
+→ GitHub Repository
+→ Cloudflare Pages
+→ pages.dev URL

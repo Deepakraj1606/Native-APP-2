@@ -1,0 +1,6 @@
+{
+  "name": "Weather Intelligence",
+  "description": "An advanced weather intelligence application offering real-time forecasts, AI-powered travel recommendations, clothing suggestions, interactive temperature charts, and multi-city analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

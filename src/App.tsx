@@ -35,7 +35,8 @@ import {
   formatDayName, 
   formatShortDay, 
   formatMonthAndDay, 
-  formatHourTime 
+  formatHourTime,
+  generateClientIntelligence
 } from "./lib/weatherUtils.js";
 
 const PRESET_CITIES = [
@@ -60,18 +61,134 @@ export default function App() {
       setIsLoading(true);
       setError(null);
       try {
-        const response = await fetch(`/api/weather?city=${encodeURIComponent(searchQuery)}`);
+        // 1. Resolve City via Open-Meteo Geocoding API directly from browser
+        const geocodeUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchQuery)}&count=1&language=en&format=json`;
+        const geocodeResponse = await fetch(geocodeUrl);
         
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || "Failed to retrieve weather intelligence.");
+        if (!geocodeResponse.ok) {
+          throw new Error("Unable to contact the Geocoding service. Please check your connection.");
         }
         
-        const data: WeatherData = await response.json();
-        setWeatherData(data);
+        const geocodeData = await geocodeResponse.json();
+        
+        if (!geocodeData.results || geocodeData.results.length === 0) {
+          throw new Error(`City "${searchQuery}" not found. Please check spelling or try another city.`);
+        }
+
+        const resolvedCity = geocodeData.results[0];
+        const cityMatch = {
+          name: resolvedCity.name,
+          latitude: resolvedCity.latitude,
+          longitude: resolvedCity.longitude,
+          country: resolvedCity.country,
+          admin1: resolvedCity.admin1,
+          country_code: resolvedCity.country_code,
+        };
+
+        // 2. Fetch Forecast from Open-Meteo Forecast API directly from browser
+        const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${cityMatch.latitude}&longitude=${cityMatch.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&hourly=temperature_2m,precipitation_probability&timezone=auto`;
+        const forecastResponse = await fetch(forecastUrl);
+        
+        if (!forecastResponse.ok) {
+          throw new Error("Failed to download real-time weather forecast details.");
+        }
+
+        const forecastData = await forecastResponse.json();
+
+        // Map current conditions
+        const current = {
+          temperature: forecastData.current.temperature_2m,
+          apparentTemperature: forecastData.current.apparent_temperature,
+          weatherCode: forecastData.current.weather_code,
+          windSpeed: forecastData.current.wind_speed_10m,
+          humidity: forecastData.current.relative_humidity_2m,
+          isDay: forecastData.current.is_day === 1,
+        };
+
+        // Map 7-day daily forecast
+        const daily = {
+          time: forecastData.daily.time,
+          weatherCode: forecastData.daily.weather_code,
+          temperatureMax: forecastData.daily.temperature_2m_max,
+          temperatureMin: forecastData.daily.temperature_2m_min,
+          precipitationProbability: forecastData.daily.precipitation_probability_max,
+          windSpeedMax: forecastData.daily.wind_speed_10m_max,
+        };
+
+        // Map hourly forecast (take first 24 slots for line chart)
+        const hourly = {
+          time: forecastData.hourly.time.slice(0, 24),
+          temperature: forecastData.hourly.temperature_2m.slice(0, 24),
+          precipitationProbability: forecastData.hourly.precipitation_probability.slice(0, 24),
+        };
+
+        // 3. Create Rule-based planning recommendations
+        const recommendations = {
+          carryUmbrella: false,
+          wearLightClothes: false,
+          carryJacket: false,
+          reasons: [] as string[],
+        };
+
+        const todayPrecipProb = daily.precipitationProbability[0] || 0;
+        const currentTemp = current.temperature;
+        const todayMaxTemp = daily.temperatureMax[0] || currentTemp;
+        const todayMinTemp = daily.temperatureMin[0] || currentTemp;
+
+        // Rain warning rule
+        if (todayPrecipProb >= 40 || current.weatherCode >= 51) {
+          recommendations.carryUmbrella = true;
+          recommendations.reasons.push(
+            `High precipitation probability today (${todayPrecipProb}%) or active precipitation. You should carry an umbrella!`
+          );
+        }
+
+        // Hot weather rule
+        if (todayMaxTemp >= 30) {
+          recommendations.wearLightClothes = true;
+          recommendations.reasons.push(
+            `Warm peak temperatures expected today (${todayMaxTemp}°C). Wear light, breathable clothes and stay hydrated!`
+          );
+        }
+
+        // Cold weather rule
+        if (todayMinTemp <= 15) {
+          recommendations.carryJacket = true;
+          recommendations.reasons.push(
+            `Chilly low temperatures expected today (${todayMinTemp}°C). Be sure to carry a jacket or warm layers!`
+          );
+        }
+
+        if (recommendations.reasons.length === 0) {
+          recommendations.reasons.push("The weather looks pleasant and comfortable today. Enjoy your day!");
+        }
+
+        // 4. Generate client-side intelligence suggestions (replacing Gemini)
+        const clientAdvisory = generateClientIntelligence(
+          cityMatch.name,
+          current.temperature,
+          current.apparentTemperature,
+          current.humidity,
+          current.windSpeed,
+          current.weatherCode,
+          todayMaxTemp,
+          todayMinTemp,
+          todayPrecipProb
+        );
+
+        const compiledData: WeatherData = {
+          city: cityMatch,
+          current,
+          daily,
+          hourly,
+          recommendations,
+          aiInsights: clientAdvisory,
+        };
+
+        setWeatherData(compiledData);
       } catch (err: any) {
         console.error(err);
-        setError(err.message || "An error occurred while contacting the server.");
+        setError(err.message || "An error occurred while fetching meteorology models.");
       } finally {
         setIsLoading(false);
       }
@@ -486,7 +603,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Gemini AI Powered Intelligence (7 columns) */}
+                {/* Meteorological Intelligence Tips (7 columns) */}
                 <div className="lg:col-span-7 rounded-3xl border border-indigo-200/50 bg-gradient-to-b from-indigo-500/[0.03] to-indigo-500/[0.01] p-6 shadow-sm relative overflow-hidden">
                   
                   {/* Glowing dynamic gradient bubble */}
@@ -496,14 +613,14 @@ export default function App() {
                     <div className="flex items-center justify-between">
                       <h3 className="font-display text-lg font-bold text-slate-900 flex items-center space-x-2">
                         <Sparkles className="h-5 w-5 text-indigo-600 animate-pulse" />
-                        <span>Gemini Weather Intelligence</span>
+                        <span>Meteorological Advisory Engine</span>
                       </h3>
                       <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xxs font-bold uppercase tracking-wider text-indigo-700 border border-indigo-200">
-                        AI Enabled
+                        Rule Reasoner
                       </span>
                     </div>
                     <p className="text-xs font-medium text-slate-400 mt-1">
-                      Hyper-contextualized cognitive suggestions tailored for {weatherData.city.name}
+                      Contextualized planning and garment suggestions computed for {weatherData.city.name}
                     </p>
 
                     {weatherData.aiInsights ? (
@@ -578,10 +695,10 @@ export default function App() {
                       <div className="mt-8 rounded-xl bg-slate-50 border border-slate-200 p-6 text-center">
                         <AlertCircle className="h-8 w-8 text-slate-400 mx-auto" />
                         <h4 className="font-display text-sm font-bold text-slate-700 mt-3">
-                          AI Insights Temporarily Unavailable
+                          Planning Advisory Temporarily Offline
                         </h4>
                         <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                          Provide your `GEMINI_API_KEY` in the AI Studio Secrets panel to enable real-time generative travel and packing recommendations.
+                          Please ensure that the meteorological metrics are downloaded to compute heuristics.
                         </p>
                       </div>
                     )}

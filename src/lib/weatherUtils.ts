@@ -172,3 +172,95 @@ export function formatHourTime(dateStr: string): string {
   const date = new Date(dateStr);
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
+
+export interface ClientIntelligence {
+  summary: string;
+  clothing: string;
+  activities: string;
+  packing: string;
+  travelAdvisory: string;
+}
+
+export function generateClientIntelligence(
+  cityName: string,
+  temp: number,
+  apparentTemp: number,
+  humidity: number,
+  windSpeed: number,
+  weatherCode: number,
+  dailyMax: number,
+  dailyMin: number,
+  dailyPrecipProb: number
+): ClientIntelligence {
+  let summary = "";
+  let clothing = "";
+  let packing = "";
+  let activities = "";
+  let travelAdvisory = "";
+
+  // 1. Compile Summary based on weatherCode and temperatures
+  const conditionLabel = getWeatherCondition(weatherCode).label;
+  if (dailyPrecipProb >= 50) {
+    summary = `Unsettled, wet day ahead in ${cityName} with ${conditionLabel.toLowerCase()}. Expect persistent showers and moderate humidity.`;
+  } else if (dailyMax >= 30) {
+    summary = `Warm and bright conditions dominate ${cityName} today. Peak heat reaches ${Math.round(dailyMax)}°C under primarily ${conditionLabel.toLowerCase()}.`;
+  } else if (dailyMin <= 8) {
+    summary = `Chilly morning starting at ${Math.round(dailyMin)}°C in ${cityName}. Clear skies but cold gusty breezes expected later in the evening.`;
+  } else {
+    summary = `Pleasant, stable weather in ${cityName} today. A high of ${Math.round(dailyMax)}°C and comfortable humidity levels of ${humidity}%.`;
+  }
+
+  // 2. Clothing recommendations based on temperature bounds
+  if (dailyMax >= 30) {
+    clothing = "Opt for loose, lightweight cotton or linen garments. Light colors, open-toe sandals or breathable trainers, and UV-filtering sunglasses are ideal.";
+  } else if (dailyMax >= 20 && dailyMax < 30) {
+    clothing = "Comfortable mild-weather attire. A simple t-shirt, light chinos, or denim works perfectly. Keep a thin cardigan or jersey on hand for cooler shaded areas.";
+  } else if (dailyMax >= 10 && dailyMax < 20) {
+    clothing = "Cooler climate layer guidelines apply. Wear a long-sleeved shirt under a smart crewneck or light jacket. Denim or thick trousers protect against wind drafts.";
+  } else {
+    clothing = "Heavy thermal layering advised. A snug wool sweater, heavy coat, gloves, a warm scarf, and insulated footwear are essential to lock in body heat.";
+  }
+
+  // 3. Packing recommendations based on precipitation and heat
+  if (dailyPrecipProb >= 45 || weatherCode >= 51) {
+    packing = "Compact telescopic umbrella, rain jacket with a hood, water-resistant pack cover, and soft tissues for lenses or screens.";
+  } else if (dailyMax >= 26) {
+    packing = "Broad-spectrum sunscreen (SPF 30+), double-walled insulated water bottle, polaroid sunglasses, and a wide-brimmed sun hat.";
+  } else if (dailyMin <= 12) {
+    packing = "Pocket hand-warmers, moisturizing lip balm, a light neck gaiter, and an insulated flask filled with a hot beverage.";
+  } else {
+    packing = "A reusable water container, active-use sunglasses, wallet/transit cards, and a fully-charged lightweight battery power bank.";
+  }
+
+  // 4. Activity recommendations based on code & temp
+  if (dailyPrecipProb >= 55 || weatherCode >= 61) {
+    activities = "Perfect for indoor locations: browse local art galleries, visit an interactive science museum, or unwind inside a scenic specialty coffee roastery.";
+  } else if (dailyMax >= 34) {
+    activities = "Focus on cooling indoor air-conditioned activities, take an indoor ice-skating trial, or enjoy a refreshing swim in a shaded pool.";
+  } else if (dailyMax >= 15 && dailyMax < 30) {
+    activities = "Optimal for active outdoor exploration! Plan a morning hike, take a bike tour along the riverfront, or set up a scenic park picnic.";
+  } else {
+    activities = "Ideal for low-intensity brisk historic walking tours, exploring heated outdoor street food markets, or capturing sharp cityscape photography.";
+  }
+
+  // 5. Travel Advisories
+  if (weatherCode >= 95) {
+    travelAdvisory = "Active Thunderstorm Alert. Heavy lightning could cause brief mass transit disruptions or flight delays. Avoid taking shelter under tall structures.";
+  } else if (windSpeed >= 32) {
+    travelAdvisory = "Gale Advisory. Be prepared for strong crosswinds on elevated highways and bridges. Keep a tight hold on personal luggage items.";
+  } else if (dailyMin <= 0) {
+    travelAdvisory = "Frost/Freeze Alert. Potential for slick black-ice patches on early morning pedestrian walkways and overpasses. Move with extra caution.";
+  } else if (dailyPrecipProb >= 60) {
+    travelAdvisory = "Wet Roads Advisory. Reduced visibility and extended braking distances on arterial roads. Allow an extra 10-15 minutes for airport or rail transfers.";
+  } else {
+    travelAdvisory = "Optimal travel conditions reported. Local highway networks, regional train lines, and airport runways are operating under normal schedule guidelines.";
+  }
+
+  return {
+    summary,
+    clothing,
+    packing,
+    activities,
+    travelAdvisory
+  };
+}
